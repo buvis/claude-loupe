@@ -1,6 +1,6 @@
 # Fix and format a file only when its project has a config for the tool
 
-Status: intake, not yet specced. Recorded 2026-12-22.
+Status: processed, specced as PRD 00002. Recorded 2026-12-22.
 
 ## Idea (follow-up item of a session report, 2026-12-22)
 
