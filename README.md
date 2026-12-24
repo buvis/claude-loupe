@@ -53,6 +53,8 @@ State lives at `~/.claude/loupe/state/<project-hash>.json`. Config reads `~/.cla
 | `immediate_fix` | `false` | fix and format inline instead of deferring to `Stop` |
 | `read_guard` | `"warn"` | `warn`, `block`, or `off` for edits to unread lines |
 
+Autofix and formatting run on a file only when its project has a config for the tool, between the folder of the file and the project root: ruff (`ruff.toml`, `.ruff.toml` or `[tool.ruff]` in `pyproject.toml`), biome, eslint, stylelint, sqlfluff, rubocop, black, prettier, rustfmt. A user-level config does not count. With no config, loupe reports findings and leaves the file as it is.
+
 `read_guard` defaults to `warn` rather than `block` on purpose: the agent legitimately learns a file's contents through Grep output, subagent returns, and prior-session context, none of which pass through the `Read` hook, so `block` false-positives on valid edits. Opt into it per project.
 
 `ast-grep` is the one tool worth installing: without it the entire rule pack is inert and no stub or security finding ever fires. Every other tool is optional and skipped silently with one nudge per project.
