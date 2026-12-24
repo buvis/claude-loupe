@@ -1,0 +1,35 @@
+The five specialists (walter, heidi, wendy, peggy, trudy) are now running. I'll audit and merge their findings once they report back.
+
+Heidi reported first with 12 findings. I'm waiting for walter, wendy, peggy and trudy before auditing and merging.
+
+Wendy is in with 9 findings, several overlapping heidi's. Walter, peggy and trudy are still running.
+
+Walter is in with 7 findings. Peggy and trudy are still running.
+
+Trudy is in with 6 findings. Peggy is the only lane still running.
+
+Done. Agoge ran on `claude-loupe` (`master`, `1e2426f5`) and found 25 problems: 7 HIGH, 10 MEDIUM and 8 LOW. Of these, 21 are verified and 4 rest on fake tools.
+
+The most serious problems:
+- **State overwritten across repos:** an edit in another repo can make that repo's Stop hook rewrite files in this one. I reproduced it with real `ruff` and `ast-grep`.
+- **Secret scan too slow:** a long unbroken line pushes the scan past its 10 s limit, so a secret is probably written.
+- **Findings lost on large files:** a JS/TS file with a few thousand `exec` calls loses all `ast-grep` findings. This is new since v0.3.0.
+- **Files not checked:** `.tsx`, `.mjs`, `.cjs`, `.mts` and `.cts` files get no security or stub findings.
+- **Shell calls missed:** `cp.exec(cmd)` and similar forms pass.
+- **Silent failures:** a missing `ast-grep` or a broken `ruff` config gives no warning.
+
+The target's tracked files and git state did not change during the run. Git does not track the report or the refreshed profile. I wrote no tests, because the tree already had uncommitted files.
+
+Report: `docs/dev/project-management/audit-results/agoge-2026-12-24.md`, with a `.json` file beside it.
+
+**Call to action**
+
+`Required`: you decide on the findings.
+1. Run `/run-agoge --resume /Users/bob/git/src/github.com/buvis/claude-loupe/docs/dev/project-management/audit-results/agoge-2026-12-24.md`.
+2. Accept, defer or reject each finding. Only accepted findings become PRDs.
+
+`Follow-up`:
+- **Worktree plan:** the current step is "Decide on review follow-ups R3 (Biome fallback test) and R11 (check-tools text)", still open. Finding 10 also concerns the check-tools text, so decide them together.
+- **Plan scope:** I added no plan step, because most findings are outside its stated scope.
+- **Not tested:** real `biome`, `eslint`, `prettier`, `stylelint`, `sqlfluff` and `rubocop` are not installed. Install them before you act on the 4 unconfirmed findings.
+- **Installed plugin:** your sessions run loupe 0.3.0, which does not have the unreleased changes. Consider the HIGH findings before the next release.

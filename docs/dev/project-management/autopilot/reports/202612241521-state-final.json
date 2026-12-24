@@ -1,0 +1,151 @@
+{
+  "phase": "done",
+  "next_phase": "",
+  "schema_version": 1,
+  "batch": {
+    "id": "202612241521",
+    "mode": "autopilot",
+    "completed_prds": [
+      {
+        "filename": "00002-gate-fix-and-format-on-project-config-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 6,
+        "escalated_decisions": 0,
+        "tasks_completed": 5,
+        "tasks_total": 5,
+        "lane": "full",
+        "lane_reason": "hook",
+        "lane_effective": "full",
+        "lane_escalated": null
+      }
+    ],
+    "plugin_versions": {
+      "aegis@buvis-plugins": "0.5.0",
+      "warden@buvis-plugins": "0.14.2"
+    },
+    "catchup_completed_at": "2026-12-24T14:21:50Z",
+    "catchup_head_sha": "a787ed9ac32b7d81a3e1f381c22cbdc5d39a2338",
+    "parks_consecutive": 0
+  },
+  "prd_budget_since": "2026-12-24T14:21:09Z",
+  "prd": "00002-gate-fix-and-format-on-project-config-v1.md",
+  "catchup_mode": "run",
+  "design_mode": "skipped",
+  "doubt_reviewer": "codex",
+  "consensus_engine": "legacy",
+  "session_model": "sonnet",
+  "rework_cap": 2,
+  "lane": "full",
+  "lane_reason": "hook",
+  "lane_effective": "full",
+  "catchup_probe": {
+    "batch_id": "202612241521",
+    "gh": "ok",
+    "engram": "ok",
+    "checked_at": "2026-12-24T14:21:16Z"
+  },
+  "tasks": [],
+  "tasks_total": 0,
+  "work_start_sha": "a787ed9ac32b7d81a3e1f381c22cbdc5d39a2338",
+  "repo_root": "/Users/bob/git/src/github.com/buvis/claude-loupe",
+  "qwen_preflight": {
+    "batch_id": "202612241521",
+    "verdict": "endpoint_unreachable",
+    "detail": "no llama-server responding",
+    "checked_at": "2026-12-24T14:30:00Z"
+  },
+  "codex_probe": {
+    "batch_id": "202612241521",
+    "verdict": "unhealthy",
+    "backend": "codex",
+    "detail": "probe could not write its file (sandbox denied)",
+    "hook_doctor": "stale: 6 targets",
+    "checked_at": "2026-12-24T14:25:00Z"
+  },
+  "tasks_completed": 0,
+  "contract_card": "step: review converged at cycle 1, tail sweep done (2 findings, task 5); 326 tests pass at eabe874 | invariants: no re-review, keep cycle 1 | next: done gate (references/phase-done.md)",
+  "cycle": 1,
+  "review_lenses": {
+    "consensus": "done",
+    "blind": "done",
+    "doubt": "done",
+    "ui": "failed",
+    "fable": "lost"
+  },
+  "doubts_rubric_verdicts": [
+    {
+      "rule_id": "D1",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D2",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D3",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D4",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D5",
+      "verdict": "pass"
+    }
+  ],
+  "applied_review_batches": [
+    "/Users/bob/git/src/github.com/buvis/claude-loupe/docs/dev/project-management/reviews/00002-gate-fix-and-format-on-project-config-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-loupe/docs/dev/project-management/reviews/00002-gate-fix-and-format-on-project-config-v1-review-1.md::tail-sweep"
+  ],
+  "rework_task_ids": [
+    "5"
+  ],
+  "autonomous_decisions": [
+    {
+      "cycle": 1,
+      "issue": "The gate accepts a config in the file's own folder, but `_run_step` sets no `cwd`. A tool that resolves config from the working directory (possibly biome or eslint 9; unverified, neither is installed and Context7 was not available) could ignore a nested config and, for biome, rewrite with defaults. The invocation predates this PRD, which keeps the arguments unchanged, so check it as a follow-up.",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 1,
+      "issue": "Stale comment: \"CSS has no unconfigured default\" implies other languages still have one, but `_DEFAULT_FORMATTERS` is gone and none does. Drop that clause.",
+      "severity": "low",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "issue": "Biome runs from the caller's working directory, so a biome.json in a subfolder passes the gate but is not read",
+      "severity": "medium",
+      "cycle": 1,
+      "action": "auto-fix in the tail sweep, for biome only (task 5)",
+      "reason": "Confirmed in the Biome docs. Both Alice and Blake raised it. Other tools keep their working directory because prettier reads .prettierignore from it"
+    },
+    {
+      "issue": "Stale comment about an unconfigured CSS default in _find_css_formatter",
+      "severity": "low",
+      "cycle": 1,
+      "action": "auto-fix in the tail sweep (task 5)",
+      "reason": "Two reviewers, mechanical comment fix"
+    },
+    {
+      "issue": "Findings R3 to R13 of review cycle 1 (11 single-voice medium and low findings)",
+      "severity": "medium",
+      "cycle": 1,
+      "action": "discarded, each with its reason in the reviews ledger",
+      "reason": "Single-voice medium and low findings are discarded by the review gate. R11 (check-tools text) and R3 (biome-missing fallback test) are worth a follow-up"
+    },
+    {
+      "issue": "Reviewer Carl unavailable: copilot rejects the pinned model gemini-3.8-flash, and gemini-run.sh returns 1 instead of 4 because the error text changed",
+      "severity": "low",
+      "cycle": 1,
+      "action": "continued with Alice, Blake and Bob, not latched for the batch",
+      "reason": "One failed optional reviewer does not block a cycle. The model pin and the error pattern in the autopilot plugin need an update"
+    }
+  ],
+  "phases_completed": [
+    "review"
+  ]
+}
