@@ -1,0 +1,90 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The ESLint fallback test now skips Biome because its config is absent. It no longer exercises fallback when Biome is configured but its binary is missing. Plant both configs and install only the ESLint stub.",
+    "file": "hooks/tests/test_formatters.py:112",
+    "reason": "single-voice; the PRD names the config this test plants (eslint.config.js only)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "No test covers a valid non-object `package.json`. Add `[\"eslintConfig\"]` to the negative cases to prove that array membership cannot enable ESLint.",
+    "file": "hooks/tests/test_formatters.py:234",
+    "reason": "single-voice; the isinstance guard exists in _package_json, only its test is missing"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`_plant_config` returns a path that no caller uses. Remove the return statement and change the annotation to `None`.",
+    "file": "hooks/tests/test_formatters.py:64",
+    "reason": "single-voice; cosmetic test helper detail"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`_assert_not_fixed` and `_assert_not_formatted` duplicate four assertions. Move those assertions into one `FormatterTestCase` helper while retaining the separate operation calls.",
+    "file": "hooks/tests/test_formatters.py:288",
+    "reason": "single-voice; cosmetic test helper duplication"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The replay reports that `test_each_fixer_runs_only_with_its_project_config` passes against the ungated implementation. Run `python -m unittest discover -s hooks/tests -p test_formatters.py -k test_each_fixer_runs_only_with_its_project_config -v` on the replay worktree and inspect all 11 subtest outcomes.",
+    "file": "hooks/tests/test_formatters.py:179",
+    "reason": "single-voice; Alice ran the check: the subtests fail against the base code"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Two entrypoint tests pass against the previous implementation. Task 3 explicitly preserves their assertions and adds configuration to retain their existing purpose.",
+    "file": "hooks/tests/test_entrypoints.py:221",
+    "reason": "single-voice (mech-check); the PRD requires fixture-only edits, passing at base is correct"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Two in-process hook tests pass against the previous implementation. Task 3 explicitly requires fixture-only changes to preserve existing behavior.",
+    "file": "hooks/tests/test_hooks_inprocess.py:274",
+    "reason": "single-voice (mech-check); the PRD requires fixture-only edits, passing at base is correct"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The replay reports ten additional formatter tests passing against the previous implementation. The PRD requires preserving configured behavior and existing fixer assertions, so forcing these tests to fail would conflict with that requirement.",
+    "file": "hooks/tests/test_formatters.py:82",
+    "reason": "single-voice (mech-check); configured behavior is unchanged by design, passing at base is correct"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "PRD gap: `/loupe-check-tools` still says it lists the autofixer loupe \"would use\" and marks it ok, even in a project with no config where that fixer never runs",
+    "file": "commands/loupe-check-tools.md:16",
+    "reason": "single-voice; outside this PRD's files, listed as a follow-up"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "PRD gap (entry matches the mandated text): the \"Before\" sentence names only Python and JS/TS with ruff or biome, but the new gate also stops eslint, stylelint, sqlfluff and rubocop fixes that needed no config, so CSS, SQL and Ruby users are not told how to restore them",
+    "file": "CHANGELOG.md:12",
+    "reason": "single-voice; the CHANGELOG text is mandated verbatim by the PRD"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "A scalar such as `tool.ruff = false` satisfies the membership check despite lacking a Ruff table. The PRD explicitly prescribes key membership, so stricter validation requires a contract change.",
+    "file": "hooks/loupe/formatters.py:197",
+    "reason": "single-voice; the PRD prescribes key membership"
+  }
+]
