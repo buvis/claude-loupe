@@ -4,6 +4,7 @@ Fixers and formatters are stub executables on an isolated PATH; config
 files are planted per test to drive nearest-config-wins resolution.
 """
 
+import json
 import os
 import sys
 import tempfile
@@ -433,6 +434,122 @@ class FormatterResolutionTests(FormatterTestCase):
         result = apply_formatters(str(target), {})
         self.assertEqual(result["status"], "skipped")
         self.assertEqual(result["tool"], "prettier")
+
+
+class ToolWorkingDirectoryTests(FormatterTestCase):
+    """biome looks for its config from its cwd; other tools keep the caller's."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.addCleanup(os.chdir, os.getcwd())
+        self.capture = self.home / "run.json"
+
+    def _plant_recorder(self, name: str) -> None:
+        """Stub that records cwd, argv and the file its last argument reaches."""
+        stub = self.bin_dir / name
+        stub.write_text(
+            f"#!{sys.executable}\n"
+            "import json, os, sys\n"
+            "record = {'cwd': os.getcwd(), 'argv': sys.argv[1:],\n"
+            "          'file': os.path.realpath(sys.argv[-1])}\n"
+            f"json.dump(record, open({str(self.capture)!r}, 'w'))\n"
+            "open(sys.argv[-1], 'a').write('# fixed' + chr(10))\n",
+            encoding="utf-8",
+        )
+        os.chmod(stub, 0o755)
+
+    def _take_record(self) -> dict:
+        record = json.loads(self.capture.read_text(encoding="utf-8"))
+        self.capture.unlink()
+        return record
+
+    def _plant_file(self, relative: str, content: str = "{}") -> Path:
+        planted = self.project / relative
+        planted.parent.mkdir(parents=True, exist_ok=True)
+        planted.write_text(content, encoding="utf-8")
+        return planted
+
+    def _biome_steps(self, path: str):
+        yield "autofix", ["check", "--write"], apply_autofix(path, "javascript", {})
+        yield "format", ["format", "--write"], apply_formatters(path, {})
+
+    def _assert_biome_runs_from(self, target: Path, folder: Path) -> None:
+        for step, flags, result in self._biome_steps(str(target)):
+            with self.subTest(step=step):
+                self.assertEqual(result["tool"], "biome")
+                self.assertEqual(result["status"], "changed")
+                record = self._take_record()
+                self.assertEqual(Path(record["cwd"]), folder.resolve())
+                self.assertEqual(record["argv"], [*flags, str(target)])
+
+    def test_biome_runs_from_the_subfolder_that_holds_its_config(self) -> None:
+        self._plant_recorder("biome")
+        os.chdir(self.home)
+        rows = [("web", "biome.json"), ("tools/ui", "biome.jsonc")]
+        for folder, config in rows:
+            with self.subTest(config=config):
+                self._plant_file(f"{folder}/{config}")
+                target = self._plant_file(f"{folder}/src/deep/app.js", "original\n")
+                self._assert_biome_runs_from(target, self.project / folder)
+
+    def test_biome_runs_from_the_nearest_exactly_named_config_folder(self) -> None:
+        self._plant_recorder("biome")
+        os.chdir(self.home)
+        self._plant_file("biome.json")
+        self._plant_file("pkg/web/biome.json")
+        # Near misses between the file and its config, and a sibling's config.
+        self._plant_file("pkg/web/src/biome.json.bak")
+        self._plant_file("pkg/web/src/my-biome.json")
+        self._plant_file("pkg/web/src/biome.jsonc.orig")
+        self._plant_file("pkg/other/biome.json")
+        nested = self._plant_file("pkg/web/src/app.js", "original\n")
+        outside = self._plant_file("pkg/app.js", "original\n")
+
+        self._assert_biome_runs_from(nested, self.project / "pkg" / "web")
+        self._assert_biome_runs_from(outside, self.project)
+
+    def test_relative_path_reaches_the_same_file_under_biome(self) -> None:
+        self._plant_recorder("biome")
+        config_dir = self._plant_file("pkg/web/biome.json").parent
+        target = self._plant_file("pkg/web/src/app.js", "original\n")
+        for caller in (self.project, target.parent):
+            relative = os.path.relpath(target, caller)
+            # Where the unadjusted relative path would land from biome's cwd.
+            decoy = Path(os.path.normpath(config_dir / relative))
+            decoy.parent.mkdir(parents=True, exist_ok=True)
+            decoy.write_text("decoy\n", encoding="utf-8")
+            os.chdir(caller)
+            for step, _, result in self._biome_steps(relative):
+                with self.subTest(path=relative, step=step):
+                    self.assertEqual(result["status"], "changed")
+                    self.assertEqual(self._take_record()["file"], str(target.resolve()))
+            self.assertEqual(decoy.read_text(encoding="utf-8"), "decoy\n")
+
+    def test_missing_relative_target_under_biome_reports_failed(self) -> None:
+        self._plant_recorder("biome")
+        self._plant_file("pkg/web/biome.json")
+        os.chdir(self.project)
+
+        result = apply_autofix("pkg/web/ghost.js", "javascript", {})
+
+        self.assertEqual(result["status"], "failed")
+
+    def test_prettier_keeps_the_callers_working_directory(self) -> None:
+        self._plant_recorder("prettier")
+        self._plant_recorder("biome")
+        self._plant_file("biome.json")
+        self._plant_file("pkg/web/.prettierrc")
+        target = self._plant_file("pkg/web/src/app.js", "original\n")
+        for caller in (self.home, self.project / "pkg"):
+            with self.subTest(caller=caller.name):
+                os.chdir(caller)
+
+                result = apply_formatters(str(target), {})
+
+                self.assertEqual(result["tool"], "prettier")
+                record = self._take_record()
+                self.assertEqual(Path(record["cwd"]), caller.resolve())
+                self.assertEqual(record["argv"], ["--write", str(target)])
 
 
 class FormatSummaryTests(unittest.TestCase):
