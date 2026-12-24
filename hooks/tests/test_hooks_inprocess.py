@@ -272,6 +272,7 @@ class AnalyzeTests(InProcessTestCase):
         self.assertEqual(len(state["runtime"]["findings"]), 1)
 
     def test_unattended_analyze_reports_but_never_fixes(self) -> None:
+        (self.project / "ruff.toml").write_text("", encoding="utf-8")
         override = self.project / ".claude" / "loupe.json"
         override.parent.mkdir(parents=True)
         override.write_text('{"immediate_fix": true}', encoding="utf-8")
@@ -323,6 +324,7 @@ class AnalyzeTests(InProcessTestCase):
         self.assertIn(str(target), err)
 
     def test_immediate_fix_runs_inline_instead_of_queuing(self) -> None:
+        (self.project / "ruff.toml").write_text("", encoding="utf-8")
         override = self.project / ".claude" / "loupe.json"
         override.parent.mkdir(parents=True)
         override.write_text('{"immediate_fix": true}', encoding="utf-8")

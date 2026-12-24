@@ -219,6 +219,7 @@ class AdvisoryRowTests(EntryPointHarness):
 
 class StopOnceRowTests(EntryPointHarness):
     def test_stop_runs_deferred_fix_and_format_exactly_once(self) -> None:
+        (self.project / "ruff.toml").write_text("", encoding="utf-8")
         target = self.project / "app.py"
         target.write_text("x = 1\n", encoding="utf-8")
         self.plant_astgrep("[]")
@@ -248,6 +249,7 @@ class StopOnceRowTests(EntryPointHarness):
 
 class UnattendedStopRowTests(EntryPointHarness):
     def test_unattended_stop_skips_fix_and_format(self) -> None:
+        (self.project / "ruff.toml").write_text("", encoding="utf-8")
         target = self.project / "app.py"
         target.write_text("x = 1\n", encoding="utf-8")
         self.plant_astgrep("[]")
