@@ -90,7 +90,7 @@ class RulePackBehaviorTests(unittest.TestCase):
         binary = resolve_tool("ast-grep")
         if binary is None:
             raise unittest.SkipTest(
-                "ast-grep unavailable; rule-pack fixture verification skipped"
+                "ast-grep unavailable; rule-pack fixture verification skipped",
             )
         result = subprocess.run(
             [
@@ -110,7 +110,7 @@ class RulePackBehaviorTests(unittest.TestCase):
         except ValueError:
             raise AssertionError(
                 "ast-grep scan over fixtures produced no JSON "
-                f"(exit {result.returncode}): {result.stderr[:500]}"
+                f"(exit {result.returncode}): {result.stderr[:500]}",
             ) from None
         cls.matches_by_file = {}
         for match in matches:
@@ -124,7 +124,8 @@ class RulePackBehaviorTests(unittest.TestCase):
         for rule_id, dir_name in _rule_ids().items():
             with self.subTest(rule=rule_id):
                 fired = self.matches_by_file.get(
-                    self._fixture(rule_id, dir_name, "positive"), set()
+                    self._fixture(rule_id, dir_name, "positive"),
+                    set(),
                 )
                 self.assertIn(rule_id, fired)
 
