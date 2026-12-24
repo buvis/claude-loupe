@@ -2,11 +2,10 @@
 
 ``apply_autofix`` runs the safe-only fixer for a language (ruff --fix,
 biome check --write / eslint --fix, stylelint --fix, sqlfluff fix,
-rubocop -a), only when the project has a config for it. ``apply_formatters`` runs the project's formatter with
+rubocop -a). ``apply_formatters`` runs the project's formatter with
 nearest-config-wins resolution: walk up from the file to the project
-root, first directory with a recognized formatter config decides; with
-no config anywhere, JS-TS falls back to Biome and Python to Ruff per the
-PRD, and every other language does nothing.
+root, first directory with a recognized formatter config decides. A fixer
+and a formatter run only with a project config; with none, nothing runs.
 
 Both return one result record ``{"path", "step", "tool", "status"}``
 with status ``changed`` / ``unchanged`` (content compare), ``skipped``
@@ -91,9 +90,6 @@ _FIXER_CONFIGS = {
     "rubocop": ((".rubocop.yml",), None, None),
 }
 
-# PRD defaults for projects with no formatter config at all.
-_DEFAULT_FORMATTERS = {"python": "ruff", "javascript": "biome"}
-
 
 def apply_autofix(path, language: str, config: dict) -> dict:
     """Run the safe autofixer for ``language`` on ``path``.
@@ -168,7 +164,7 @@ def _result(path, step: str, tool, status: str) -> dict:
 
 
 def _resolve_formatter(path: Path, language: str):
-    """Formatter name for ``path``, nearest config first, else PRD default."""
+    """Formatter name for ``path``, nearest config first, else None."""
     finder = _CONFIG_FINDERS.get(language)
     if finder is None:
         return None
@@ -176,7 +172,7 @@ def _resolve_formatter(path: Path, language: str):
         tool = finder(directory)
         if tool:
             return tool
-    return _DEFAULT_FORMATTERS.get(language)
+    return None
 
 
 def _config_dirs(path: Path) -> list[Path]:
@@ -210,9 +206,10 @@ def _pyproject_tools(directory: Path) -> dict:
     if not pyproject.is_file():
         return {}
     try:
-        return tomllib.loads(pyproject.read_text(encoding="utf-8")).get("tool", {})
+        tools = tomllib.loads(pyproject.read_text(encoding="utf-8")).get("tool", {})
     except (OSError, ValueError):
         return {}
+    return tools if isinstance(tools, dict) else {}
 
 
 def _package_json(directory: Path) -> dict:
