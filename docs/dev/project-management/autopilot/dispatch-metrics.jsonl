@@ -53,3 +53,4 @@
 {"id":"f2b5a714","kind":"pat","task":"5","queued_at":1798123694,"prompt_bytes":14076}
 {"id":"f2b5a714","ended_at":1798123711,"elapsed_s":17,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798123748,"phase":"done","prd":"00002-gate-fix-and-format-on-project-config-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798123761,"phase":"done","prd":"00002-gate-fix-and-format-on-project-config-v1.md"}

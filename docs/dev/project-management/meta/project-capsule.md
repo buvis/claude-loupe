@@ -11,7 +11,9 @@ Generated: 2026-12-24
 ## Active Work
 
 ### Batch 202612241521
-- [ ] 00002-gate-fix-and-format-on-project-config-v1.md
+- [x] 00002-gate-fix-and-format-on-project-config-v1.md (1 cycle)
+
+Observations: biome finds its config from the working directory, not from the file. Reviewer Carl failed: copilot rejects the pinned model gemini-3.8-flash.
 
 ## Related context
 Only hits are PRD 00002 itself (repo and portfolio). Topic: the PRD title. Portfolio index is partly stale (`engram status` exit 1: code stale=268, prd stale=66).
