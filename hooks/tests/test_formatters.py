@@ -270,19 +270,57 @@ class AutofixTests(FormatterTestCase):
             self._argv(capture), ["check", "--fix", "--force-exclude", str(target)]
         )
 
-
-class FormatterResolutionTests(FormatterTestCase):
-    def test_unconfigured_python_defaults_to_ruff_format_honouring_exclude(self) -> None:
+    def test_pyproject_whose_tool_is_not_a_table_is_no_config(self) -> None:
+        self._plant_config("pyproject.toml", "tool = 1\n")
         capture = self.home / "argv.txt"
         self._plant_tool("ruff", capture=capture)
         target = self._plant_target("app.py")
 
+        self._assert_not_fixed(target, "python", capture)
+
+        result = apply_formatters(str(target), {})
+        self.assertEqual(result["status"], "skipped")
+        self.assertIsNone(result["tool"])
+        self.assertFalse(capture.exists(), "formatter was called")
+
+
+class FormatterResolutionTests(FormatterTestCase):
+    def _assert_not_formatted(self, target: Path, capture: Path) -> None:
+        before = target.read_bytes()
+
         result = apply_formatters(str(target), {})
 
-        self.assertEqual(result["tool"], "ruff")
-        self.assertEqual(result["status"], "changed")
-        self.assertEqual(result["step"], "format")
-        self.assertEqual(self._argv(capture), ["format", "--force-exclude", str(target)])
+        self.assertEqual(result["status"], "skipped")
+        self.assertIsNone(result["tool"])
+        self.assertFalse(capture.exists(), "formatter was called")
+        self.assertEqual(target.read_bytes(), before)
+
+    def test_python_file_in_a_project_with_no_formatter_config_is_not_formatted(
+        self,
+    ) -> None:
+        capture = self.home / "argv.txt"
+        self._plant_tool("ruff", capture=capture)
+        self._plant_tool("black", capture=capture)
+        target = self._plant_target("app.py", directory=self.subdir)
+        # Near misses: a config above the project root and look-alike sections.
+        (self.home / "ruff.toml").write_text("", encoding="utf-8")
+        (self.project / "pyproject.toml").write_text(
+            '[tool.rufflike]\nnote = "[tool.ruff] [tool.black]"\n', encoding="utf-8"
+        )
+
+        self._assert_not_formatted(target, capture)
+
+    def test_js_file_in_a_project_with_no_formatter_config_is_not_formatted(
+        self,
+    ) -> None:
+        capture = self.home / "argv.txt"
+        self._plant_tool("biome", capture=capture)
+        self._plant_tool("prettier", capture=capture)
+        (self.home / "biome.json").write_text("{}", encoding="utf-8")
+        for filename in ("app.js", "app.jsx", "app.ts", "app.tsx"):
+            with self.subTest(filename=filename):
+                target = self._plant_target(filename)
+                self._assert_not_formatted(target, capture)
 
     def test_pyproject_black_section_selects_black(self) -> None:
         (self.project / "pyproject.toml").write_text(
@@ -301,9 +339,18 @@ class FormatterResolutionTests(FormatterTestCase):
         (self.project / "pyproject.toml").write_text(
             "[tool.ruff]\nline-length = 100\n", encoding="utf-8"
         )
-        self._plant_tool("ruff")
+        capture = self.home / "argv.txt"
+        self._plant_tool("ruff", capture=capture)
         target = self._plant_target("app.py")
-        self.assertEqual(apply_formatters(str(target), {})["tool"], "ruff")
+
+        result = apply_formatters(str(target), {})
+
+        self.assertEqual(result["tool"], "ruff")
+        self.assertEqual(result["status"], "changed")
+        self.assertEqual(result["step"], "format")
+        self.assertEqual(
+            self._argv(capture), ["format", "--force-exclude", str(target)]
+        )
 
     def test_nearest_config_wins_over_project_root(self) -> None:
         (self.project / "pyproject.toml").write_text(
@@ -352,8 +399,9 @@ class FormatterResolutionTests(FormatterTestCase):
         (self.project / "package.json").write_text('{"name": "x"}', encoding="utf-8")
         self._plant_tool("biome")
         target = self._plant_target("app.js")
-        # Falls through to the unconfigured JS default: biome.
-        self.assertEqual(apply_formatters(str(target), {})["tool"], "biome")
+        result = apply_formatters(str(target), {})
+        self.assertEqual(result["status"], "skipped")
+        self.assertIsNone(result["tool"])
 
     def test_css_formats_only_with_prettier_config(self) -> None:
         self._plant_tool("prettier")
