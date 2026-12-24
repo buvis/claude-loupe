@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **loupe**: autofix and formatting now run on a file only when its project has a config for the tool. Before, a Python or JS/TS file in a project with no config was fixed and formatted with the defaults of ruff or biome, which rewrote files in a project that is not formatted. To get the old behavior in a project, add a `ruff.toml` or a `biome.json` to it.
+
 ### Fixed
 
 - **loupe**: a bare `exec(...)` or `execSync(...)` in JavaScript and TypeScript is reported as shell injection only in a file that imports or requires `child_process`, so another runtime's argv-style `exec(program, args)` (Herdr mods, for example) no longer blocks every edit as a security finding.

@@ -2,7 +2,7 @@
 
 ``apply_autofix`` runs the safe-only fixer for a language (ruff --fix,
 biome check --write / eslint --fix, stylelint --fix, sqlfluff fix,
-rubocop -a). ``apply_formatters`` runs the project's formatter with
+rubocop -a), only when the project has a config for it. ``apply_formatters`` runs the project's formatter with
 nearest-config-wins resolution: walk up from the file to the project
 root, first directory with a recognized formatter config decides; with
 no config anywhere, JS-TS falls back to Biome and Python to Ruff per the
@@ -69,6 +69,28 @@ _BIOME_FILES = ("biome.json", "biome.jsonc")
 
 _RUSTFMT_FILES = ("rustfmt.toml", ".rustfmt.toml")
 
+_RUFF_FILES = ("ruff.toml", ".ruff.toml")
+_ESLINT_FILES = (
+    "eslint.config.js", "eslint.config.mjs", "eslint.config.cjs",
+    "eslint.config.ts", "eslint.config.mts", "eslint.config.cts",
+    ".eslintrc", ".eslintrc.js", ".eslintrc.cjs", ".eslintrc.json",
+    ".eslintrc.yml", ".eslintrc.yaml",
+)
+_STYLELINT_FILES = (
+    ".stylelintrc", ".stylelintrc.json", ".stylelintrc.yml", ".stylelintrc.yaml",
+    ".stylelintrc.js", ".stylelintrc.cjs", ".stylelintrc.mjs",
+    "stylelint.config.js", "stylelint.config.cjs", "stylelint.config.mjs",
+)
+# Fixer -> (config file names, [tool.<name>] table of pyproject.toml, package.json key).
+_FIXER_CONFIGS = {
+    "ruff": (_RUFF_FILES, "ruff", None),
+    "biome": (_BIOME_FILES, None, None),
+    "eslint": (_ESLINT_FILES, None, "eslintConfig"),
+    "stylelint": (_STYLELINT_FILES, None, "stylelint"),
+    "sqlfluff": ((".sqlfluff",), "sqlfluff", None),
+    "rubocop": ((".rubocop.yml",), None, None),
+}
+
 # PRD defaults for projects with no formatter config at all.
 _DEFAULT_FORMATTERS = {"python": "ruff", "javascript": "biome"}
 
@@ -80,6 +102,8 @@ def apply_autofix(path, language: str, config: dict) -> dict:
     key alters autofixing.
     """
     for tool, args in AUTOFIXERS.get(language, ()):
+        if not _has_fixer_config(Path(path), tool):
+            continue
         binary = resolve_tool(tool)
         if binary:
             return _run_step(path, "autofix", tool, binary, args)
@@ -168,20 +192,47 @@ def _config_dirs(path: Path) -> list[Path]:
     return dirs
 
 
-def _find_python_formatter(directory: Path):
+def _has_fixer_config(path: Path, tool: str) -> bool:
+    """True when a folder from the file up to the project root configures ``tool``."""
+    files, pyproject_table, package_key = _FIXER_CONFIGS[tool]
+    for directory in _config_dirs(path):
+        if any((directory / name).is_file() for name in files):
+            return True
+        if pyproject_table and pyproject_table in _pyproject_tools(directory):
+            return True
+        if package_key and package_key in _package_json(directory):
+            return True
+    return False
+
+
+def _pyproject_tools(directory: Path) -> dict:
     pyproject = directory / "pyproject.toml"
-    if pyproject.is_file():
-        try:
-            tools = tomllib.loads(
-                pyproject.read_text(encoding="utf-8")
-            ).get("tool", {})
-        except (OSError, ValueError):
-            tools = {}
-        if "black" in tools:
-            return "black"
-        if "ruff" in tools:
-            return "ruff"
-    if any((directory / name).is_file() for name in ("ruff.toml", ".ruff.toml")):
+    if not pyproject.is_file():
+        return {}
+    try:
+        return tomllib.loads(pyproject.read_text(encoding="utf-8")).get("tool", {})
+    except (OSError, ValueError):
+        return {}
+
+
+def _package_json(directory: Path) -> dict:
+    package_json = directory / "package.json"
+    if not package_json.is_file():
+        return {}
+    try:
+        manifest = json.loads(package_json.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return manifest if isinstance(manifest, dict) else {}
+
+
+def _find_python_formatter(directory: Path):
+    tools = _pyproject_tools(directory)
+    if "black" in tools:
+        return "black"
+    if "ruff" in tools:
+        return "ruff"
+    if any((directory / name).is_file() for name in _RUFF_FILES):
         return "ruff"
     return None
 
@@ -209,14 +260,7 @@ def _find_rust_formatter(directory: Path):
 def _has_prettier_config(directory: Path) -> bool:
     if any((directory / name).is_file() for name in _PRETTIER_FILES):
         return True
-    package_json = directory / "package.json"
-    if not package_json.is_file():
-        return False
-    try:
-        manifest = json.loads(package_json.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    return isinstance(manifest, dict) and "prettier" in manifest
+    return "prettier" in _package_json(directory)
 
 
 _CONFIG_FINDERS = {
