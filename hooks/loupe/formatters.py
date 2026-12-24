@@ -16,6 +16,7 @@ remain, which is not a dispatch failure. Requires Python 3.11+
 """
 
 import json
+import os
 import subprocess
 import tomllib
 from pathlib import Path
@@ -144,9 +145,20 @@ def _run_step(path, step: str, tool: str, binary: str, args) -> dict:
         before = target.read_bytes()
     except OSError:
         return _result(path, step, tool, "failed")
+    file_arg, cwd = str(path), None
+    if tool == "biome":
+        # biome looks for its config from its working directory, so it runs
+        # from the config folder; a relative path must be made absolute first.
+        file_arg = os.path.join(os.getcwd(), path)
+        cwd = next(
+            directory
+            for directory in _config_dirs(target)
+            if any((directory / name).is_file() for name in _BIOME_FILES)
+        )
     try:
         subprocess.run(
-            [binary, *args, str(path)],
+            [binary, *args, file_arg],
+            cwd=cwd,
             capture_output=True,
             timeout=FORMAT_TIMEOUT_SECONDS,
         )
@@ -244,7 +256,7 @@ def _find_javascript_formatter(directory: Path):
 
 def _find_css_formatter(directory: Path):
     # Prettier is the only packaged CSS formatter; stylelint --fix is an
-    # autofix, not a formatter, and CSS has no unconfigured default.
+    # autofix, not a formatter.
     return "prettier" if _has_prettier_config(directory) else None
 
 
