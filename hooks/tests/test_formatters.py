@@ -61,7 +61,26 @@ class FormatterTestCase(unittest.TestCase):
 
 
 class AutofixTests(FormatterTestCase):
+    def _plant_config(
+        self, name: str, content: str = "", directory: Path | None = None
+    ) -> Path:
+        config = (directory or self.project) / name
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(content, encoding="utf-8")
+        return config
+
+    def _assert_not_fixed(self, target: Path, language: str, capture: Path) -> None:
+        before = target.read_bytes()
+
+        result = apply_autofix(str(target), language, {})
+
+        self.assertEqual(result["status"], "skipped")
+        self.assertIsNone(result["tool"])
+        self.assertFalse(capture.exists(), "fixer was called")
+        self.assertEqual(target.read_bytes(), before)
+
     def test_python_runs_ruff_check_fix_honouring_project_exclude(self) -> None:
+        self._plant_config("ruff.toml")
         capture = self.home / "argv.txt"
         self._plant_tool("ruff", capture=capture)
         target = self._plant_target("app.py")
@@ -78,6 +97,8 @@ class AutofixTests(FormatterTestCase):
         )
 
     def test_biome_is_preferred_over_eslint(self) -> None:
+        self._plant_config("biome.json")
+        self._plant_config("eslint.config.js")
         capture = self.home / "argv.txt"
         self._plant_tool("biome", capture=capture)
         self._plant_tool("eslint")
@@ -89,6 +110,7 @@ class AutofixTests(FormatterTestCase):
         self.assertEqual(self._argv(capture), ["check", "--write", str(target)])
 
     def test_eslint_runs_when_biome_is_absent(self) -> None:
+        self._plant_config("eslint.config.js")
         capture = self.home / "argv.txt"
         self._plant_tool("eslint", capture=capture)
         target = self._plant_target("app.js")
@@ -107,18 +129,21 @@ class AutofixTests(FormatterTestCase):
                 self.assertIsNone(result["tool"])
 
     def test_absent_tool_skips(self) -> None:
+        self._plant_config("ruff.toml")
         target = self._plant_target("app.py")
         result = apply_autofix(str(target), "python", {})
         self.assertEqual(result["status"], "skipped")
         self.assertIsNone(result["tool"])
 
     def test_no_op_run_reports_unchanged(self) -> None:
+        self._plant_config("ruff.toml")
         self._plant_tool("ruff", mutate=False)
         target = self._plant_target("app.py")
         result = apply_autofix(str(target), "python", {})
         self.assertEqual(result["status"], "unchanged")
 
     def test_timeout_reports_failed(self) -> None:
+        self._plant_config("ruff.toml")
         stub = self.bin_dir / "ruff"
         stub.write_text(
             f"#!{sys.executable}\nimport time\ntime.sleep(5)\n", encoding="utf-8"
@@ -130,9 +155,120 @@ class AutofixTests(FormatterTestCase):
         self.assertEqual(result["status"], "failed")
 
     def test_missing_target_reports_failed(self) -> None:
+        self._plant_config("ruff.toml")
         self._plant_tool("ruff")
         result = apply_autofix(str(self.project / "ghost.py"), "python", {})
         self.assertEqual(result["status"], "failed")
+
+    def test_python_file_in_a_project_with_no_ruff_config_is_not_fixed(self) -> None:
+        capture = self.home / "argv.txt"
+        self._plant_tool("ruff", capture=capture)
+        target = self._plant_target("app.py")
+        cases = {
+            "no files": None,
+            "pyproject without ruff": "[tool.black]\nline-length = 100\n",
+            "look-alike section": '[tool.rufflike]\nnote = "[tool.ruff]"\n',
+            "unparseable pyproject": "[tool.ruff\nline-length = \n",
+        }
+        for label, pyproject in cases.items():
+            with self.subTest(case=label):
+                if pyproject is not None:
+                    self._plant_config("pyproject.toml", pyproject)
+                self._assert_not_fixed(target, "python", capture)
+
+    def test_each_fixer_runs_only_with_its_project_config(self) -> None:
+        rows = [
+            ("python", "ruff", "app.py", "ruff.toml", ""),
+            ("python", "ruff", "app.py", ".ruff.toml", ""),
+            ("python", "ruff", "app.py", "pyproject.toml", "[tool.ruff]\n"),
+            ("javascript", "biome", "app.js", "biome.json", "{}"),
+            ("javascript", "eslint", "app.js", "eslint.config.js", ""),
+            (
+                "javascript",
+                "eslint",
+                "app.js",
+                "package.json",
+                '{"eslintConfig": {"root": true}}',
+            ),
+            ("css", "stylelint", "a.css", ".stylelintrc.json", "{}"),
+            ("css", "stylelint", "a.css", "package.json", '{"stylelint": {}}'),
+            ("sql", "sqlfluff", "q.sql", ".sqlfluff", "[sqlfluff]\n"),
+            ("sql", "sqlfluff", "q.sql", "pyproject.toml", "[tool.sqlfluff]\n"),
+            ("ruby", "rubocop", "a.rb", ".rubocop.yml", ""),
+        ]
+        for index, (language, tool, filename, config, content) in enumerate(rows):
+            with self.subTest(language=language, tool=tool, config=config):
+                root = self.home / f"row{index}"
+                (root / ".git").mkdir(parents=True)
+                capture = self.home / f"argv{index}.txt"
+                self._plant_tool(tool, capture=capture)
+                target = self._plant_target(filename, directory=root)
+
+                self._assert_not_fixed(target, language, capture)
+
+                self._plant_config(config, content, directory=root)
+                result = apply_autofix(str(target), language, {})
+
+                self.assertEqual(result["tool"], tool)
+                self.assertEqual(result["status"], "changed")
+                self.assertIn(str(target), self._argv(capture))
+
+    def test_user_level_ruff_config_does_not_count_for_the_fixer(self) -> None:
+        capture = self.home / "argv.txt"
+        self._plant_tool("ruff", capture=capture)
+        target = self._plant_target("app.py")
+        self._plant_config("ruff.toml", directory=self.home)
+        self._plant_config("ruff.toml", directory=self.home / ".config" / "ruff")
+
+        self._assert_not_fixed(target, "python", capture)
+
+        self._plant_config("ruff.toml")
+        self.assertEqual(apply_autofix(str(target), "python", {})["tool"], "ruff")
+
+    def test_eslint_fixes_when_only_eslint_has_a_project_config(self) -> None:
+        biome_capture = self.home / "biome.txt"
+        eslint_capture = self.home / "eslint.txt"
+        self._plant_tool("biome", capture=biome_capture)
+        self._plant_tool("eslint", capture=eslint_capture)
+        target = self._plant_target("app.js")
+        cases = {
+            "key only as a value": '{"name": "eslintConfig"}',
+            "unparseable package.json": '{"eslintConfig": {',
+        }
+        for label, package_json in cases.items():
+            with self.subTest(case=label):
+                self._plant_config("package.json", package_json)
+                self._assert_not_fixed(target, "javascript", eslint_capture)
+                self.assertFalse(biome_capture.exists(), "biome was called")
+
+        self._plant_config("eslint.config.js")
+        result = apply_autofix(str(target), "javascript", {})
+
+        self.assertEqual(result["tool"], "eslint")
+        self.assertEqual(result["status"], "changed")
+        self.assertEqual(self._argv(eslint_capture), ["--fix", str(target)])
+        self.assertFalse(biome_capture.exists(), "biome was called")
+
+    def test_a_config_in_the_project_root_counts_for_a_file_in_a_subfolder(
+        self,
+    ) -> None:
+        capture = self.home / "argv.txt"
+        self._plant_tool("ruff", capture=capture)
+        nested = self.subdir / "inner"
+        nested.mkdir()
+        target = self._plant_target("app.py", directory=nested)
+        self._plant_config("ruff.toml", directory=self.project / "sibling")
+
+        self._assert_not_fixed(target, "python", capture)
+
+        self._plant_config("ruff.toml")
+        result = apply_autofix(str(target), "python", {})
+
+        self.assertEqual(result["tool"], "ruff")
+        self.assertEqual(result["status"], "changed")
+        self.assertEqual(
+            self._argv(capture), ["check", "--fix", "--force-exclude", str(target)]
+        )
 
 
 class FormatterResolutionTests(FormatterTestCase):
