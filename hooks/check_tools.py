@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Per-language tool coverage for /loupe-check-tools.
 
-``report.py`` answers "is this tool present?"; this answers "what does
-loupe actually do for each language here, and what is it not doing?".
-For every language loupe knows, it resolves the fast linter, the safe
-autofixers, and the slow linter, and flags what is missing.
+For every language Loupe knows, report availability for its fast linter,
+autofix, and slow linter candidates. Autofix also depends on the project's
+config for the file being fixed.
 
 The tool inventory is imported rather than restated: ``HEALTH_TOOLS``
 from ``report``, the linter maps from ``loupe.linters``, the autofixer
@@ -38,6 +37,9 @@ def main() -> int:
     languages = sorted(set(FAST_LINTERS) | set(SLOW_LINTERS) | set(AUTOFIXERS))
 
     print("\nper language:")
+    print(
+        "  ok means Loupe found the tool. Autofix also requires a project config for the tool."
+    )
     for language in languages:
         parts = [
             # FAST_LINTERS values are candidate tuples (first resolvable

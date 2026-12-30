@@ -13,7 +13,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/hooks/check_tools.py"
 
 Relay the output as-is. Sections:
 
-- **per language**: for each language loupe knows, the fast linter, safe autofixer(s), and slow linter it would use, each marked `ok` or `MISSING`. Where a language has several autofixer candidates (javascript: biome or eslint) all are listed.
+- **per language** reports availability for fast linter, autofixer, and slow linter candidates. `ok` means Loupe found the tool. Autofix also requires a project config for that tool that applies to the file. The report lists all candidates, such as Biome and ESLint for JavaScript.
 - **analysis**: whether `ast-grep` resolves. It is called out separately because the entire rule pack depends on it - without the binary, stub and security findings never fire at all.
 - **missing**: the flat list of tools loupe could use here but cannot find.
 - **nudges recorded**: missing-but-needed tools loupe has already noticed; `pending` means the one-time notice has not printed yet.

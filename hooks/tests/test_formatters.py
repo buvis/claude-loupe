@@ -110,7 +110,8 @@ class AutofixTests(FormatterTestCase):
         self.assertEqual(result["tool"], "biome")
         self.assertEqual(self._argv(capture), ["check", "--write", str(target)])
 
-    def test_eslint_runs_when_biome_is_absent(self) -> None:
+    def test_eslint_runs_when_biome_is_configured_but_not_installed(self) -> None:
+        self._plant_config("biome.json", "{}")
         self._plant_config("eslint.config.js")
         capture = self.home / "argv.txt"
         self._plant_tool("eslint", capture=capture)

@@ -263,6 +263,10 @@ class CheckToolsTests(CommandTestCase):
         self.assertIn("fix ruff (ok)", python)
         self.assertNotIn("MISSING", python)
 
+    def test_tool_report_explains_the_config_requirement_for_autofix(self) -> None:
+        _, out = self.call_inprocess(check_tools)
+        self.assertIn("Autofix also requires a project config for the tool.", out)
+
     def test_clippy_resolves_through_cargo(self) -> None:
         binary = self.bin_dir / "cargo"
         binary.write_text(f"#!{sys.executable}\n", encoding="utf-8")

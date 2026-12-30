@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **loupe**: a bare `exec(...)` or `execSync(...)` in JavaScript and TypeScript is reported as shell injection only in a file that imports or requires `child_process`, so another runtime's argv-style `exec(program, args)` (Herdr mods, for example) no longer blocks every edit as a security finding.
 - **loupe**: biome autofix and formatting now use the project's `biome.json` / `biome.jsonc` when it sits in a subfolder or the session runs outside the project.
+- **loupe**: `/loupe-check-tools` explains that an available autofixer still needs a project config.
 
 ## [0.3.0] - 2026-10-19
 
